@@ -63,6 +63,11 @@ Botón **Administración** (candado). La contraseña la da el supervisor.
   **Exportar PDF** abre la impresión: elige **Guardar como PDF**. Si el residente no firmó,
   **Agregar firma del residente** (una sola vez).
 - **Respaldo**: descarga o importa un archivo con todos los datos y fotos de este teléfono.
+- **Anular un registro mal capturado**: en **Avances y evidencias** (filtro **Todo**) busca el
+  registro y toca **Anular** → escribe el motivo y la contraseña. Deja de contar en el avance de
+  todos los teléfonos (al recargar o en máximo 2 minutos) y el tramo o equipo queda libre para
+  volver a registrarse con **Agregar instalación**. No se borra nada: la fila queda tachada en la
+  hoja, se anota en la pestaña **Anulados** y las fotos siguen en Drive. Las bitácoras no se anulan.
 
 ## 4. Temas
 

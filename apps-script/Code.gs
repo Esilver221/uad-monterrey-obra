@@ -18,12 +18,16 @@
  *   └── Bitácoras/
  *         └── BIT-0001/  (fotos y firmas)
  *
- * Las carpetas y la hoja se crean solas. Los registros nunca se borran ni se corrigen:
- * si llega dos veces el mismo registro (por mala señal), se guarda una sola vez.
+ * Las carpetas y la hoja se crean solas. Los registros no se borran: si alguno está mal,
+ * Administración lo ANULA (pestaña Anulados). Deja de contar en la página y en todos los
+ * teléfonos, su fila queda tachada y sus fotos se conservan en Drive.
+ * Si llega dos veces el mismo registro (por mala señal), se guarda una sola vez.
  * La CLAVE debe ser idéntica a la de config.js.
  */
 
 const CLAVE = 'uadmty7289';                               // la misma que en config.js
+// SHA-256 de la contraseña de Administración (la misma que pide la página); se usa para anular registros
+const ADMIN_SHA256 = '2b6070d6d53e4480c50e7f5a7ae3a0470f57ef5c5d861a0b8fb9dbcd7e850915';
 const NOMBRE_CARPETA = 'Fotos UAD Monterrey N7-N9';        // carpeta principal en tu Drive
 const NOMBRE_HOJA = 'Registro de obra UAD Monterrey N7-N9';
 const ZONA = 'America/Monterrey';
@@ -31,13 +35,16 @@ const NOMBRE_SCRIPT = 'UAD Monterrey Avance de obra';
 
 const H_DATOS = 'Datos (no editar)';
 const H_FOTOS = 'Fotos';
+const H_ANULADOS = 'Anulados';
+const HOJA_DE = { avances: ['Canalización', 11], equipos: ['Equipamiento', 11], tendidos: ['Tendidos detección', 8], bitacoras: ['Bitácoras', 11] }; // hoja visible y columna del ID
 const ENCABEZADOS = {
   'Canalización': ['Fecha', 'Nivel', 'Servicio', 'Sección', 'Diámetro', 'Metros reportados', 'Metros plano', 'Terminada', 'Accesorios', 'Fotos', 'ID'],
   'Equipamiento': ['Fecha', 'Nivel', 'Grupo', 'Equipo', 'Descripción', 'Clave', 'Registro', 'Cantidad', 'Metros', 'Fotos', 'ID'],
   'Tendidos detección': ['Fecha', 'Nivel', 'Ruta', 'Hilos', 'Metros totales', 'Referencia plano (m)', 'Fotos', 'ID'],
   'Bitácoras': ['Fecha', 'Folio', 'Folio de proyecto', 'Proyecto', 'Cliente', 'Reporta', 'Incidencias', 'Contratista', 'Firma cliente', 'Fotos', 'ID'],
   'Fotos': ['Fecha', 'Tipo', 'Nivel', 'Elemento', 'Archivo', 'Enlace', 'ID', 'Archivo Drive'],
-  'Datos (no editar)': ['Recibido', 'Tipo', 'ID', 'Registro']
+  'Datos (no editar)': ['Recibido', 'Tipo', 'ID', 'Registro'],
+  'Anulados': ['Fecha', 'Tipo', 'ID', 'Elemento', 'Motivo']
 };
 
 // ---------- La página pide todo lo registrado (para ver lo de los otros teléfonos) ----------
@@ -45,9 +52,11 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   if (String(p.clave || '').trim() !== CLAVE) return responder({ ok: false, error: 'clave' });
 
+  const anulados = idsAnulados();
   const registros = [];
   const hd = hojaDe(H_DATOS), n = hd.getLastRow();
   if (n > 1) hd.getRange(2, 2, n - 1, 3).getValues().forEach(r => {
+    if (anulados.indexOf(String(r[1])) >= 0) return;
     try { registros.push({ store: String(r[0]), rec: JSON.parse(String(r[2])) }); } catch (err) {}
   });
   const fotos = {};
@@ -55,7 +64,7 @@ function doGet(e) {
   if (m > 1) hf.getRange(2, 7, m - 1, 2).getValues().forEach(r => { if (r[0] && r[1]) fotos[String(r[0])] = String(r[1]); });
 
   const props = PropertiesService.getScriptProperties();
-  return responder({ ok: true, registros: registros, fotos: fotos,
+  return responder({ ok: true, registros: registros, fotos: fotos, anulados: anulados,
     contadores: { folio: Number(props.getProperty('FOLIO_N') || 0), inc: Number(props.getProperty('INC_N') || 0) } });
 }
 
@@ -73,6 +82,7 @@ function doPost(e) {
     if (datos.accion === 'registro') return guardarRegistro(datos);
     if (datos.accion === 'reservar') return reservarFolio(datos);
     if (datos.accion === 'firma') return agregarFirma(datos);
+    if (datos.accion === 'anular') return anularRegistro(datos);
     return responder({ ok: false, error: 'accion' });
   } finally {
     lock.releaseLock();
@@ -102,6 +112,7 @@ function guardarRegistro(datos) {
   if (!id || !datos.rec || ['avances', 'equipos', 'tendidos', 'bitacoras'].indexOf(store) < 0) return responder({ ok: false, error: 'faltan datos' });
   const hd = hojaDe(H_DATOS);
   if (buscarFila(hd, 3, id)) return responder({ ok: true, repetido: true });
+  if (buscarFila(hojaDe(H_ANULADOS), 3, id)) return responder({ ok: true, anulado: true }); // llegó tarde de un teléfono sin señal
   const json = JSON.stringify(datos.rec);
   if (json.length > 49000) return responder({ ok: false, error: 'registro muy grande' });
   hd.appendRow([new Date(), store, id, json]);
@@ -118,6 +129,29 @@ function guardarRegistro(datos) {
     hojaDe(hoja).appendRow(fila);
   }
   return responder({ ok: true });
+}
+
+// Anular un registro capturado por error (solo Administración). No borra nada:
+// lo agrega a la pestaña Anulados, tacha su fila y la página deja de contarlo.
+function anularRegistro(datos) {
+  if (sha256(String(datos.pw || '')) !== ADMIN_SHA256) return responder({ ok: false, error: 'contraseña de administración incorrecta' });
+  const id = limpiarId(datos.id), store = limpiar(datos.store);
+  if (!id || !HOJA_DE[store]) return responder({ ok: false, error: 'faltan datos' });
+  const ha = hojaDe(H_ANULADOS);
+  if (buscarFila(ha, 3, id)) return responder({ ok: true, yaAnulado: true });
+  ha.appendRow([new Date(), store, id, limpiar(datos.elemento), limpiar(datos.motivo)]);
+  const hv = hojaDe(HOJA_DE[store][0]), f = buscarFila(hv, HOJA_DE[store][1], id);
+  if (f) { const rg = hv.getRange(f, 1, 1, hv.getLastColumn()); rg.setFontLine('line-through').setFontColor('#9a9a9a'); rg.getCell(1, 1).setNote('ANULADO: ' + limpiar(datos.motivo)); }
+  return responder({ ok: true });
+}
+
+function sha256(t) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+}
+
+function idsAnulados() {
+  const ha = hojaDe(H_ANULADOS), n = ha.getLastRow();
+  return n > 1 ? ha.getRange(2, 3, n - 1, 1).getValues().map(r => String(r[0]).trim()).filter(String) : [];
 }
 
 // Folio de bitácora e incidencias: consecutivos únicos aunque registren varios teléfonos
