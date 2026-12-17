@@ -116,7 +116,7 @@ Página publicada: <https://esilver221.github.io/uad-monterrey-obra/>
 
 1. Abre la página en una **pestaña privada** del celular. Ya no debe aparecer el aviso
    amarillo de «Modo prueba» y arriba debe decir **En Drive ✓**.
-2. Registra un avance de una sección con sus 2 fotos → **Guardar**. Revisa que aparezca en
+2. Registra un avance de una sección con su foto → **Guardar**. Revisa que aparezca en
    la pestaña **Canalización** de la hoja y las fotos en `Nivel X / Canalización · …`.
 3. Ábrela en otro teléfono: el avance debe verse ahí también (la barra de esa sección).
 4. En **Administración** crea una bitácora de prueba: debe salir **BIT-0001**.

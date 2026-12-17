@@ -4,7 +4,7 @@ Página: <https://esilver221.github.io/uad-monterrey-obra/> (ábrela en **Chrome
 no desde la vista previa de WhatsApp u OneDrive).
 
 Reglas generales:
-- Cada registro necesita **mínimo 2 fotos** por grupo; sin ellas no se puede guardar.
+- Cada registro necesita **mínimo 1 foto** por grupo (la bitácora, mínimo 2); sin ellas no se puede guardar. Se pueden subir más si hace falta.
 - Lo guardado **no se puede corregir**. Revisa antes de tocar **Guardar**.
 - Las fotos se sellan solas con nivel, servicio, elemento, fecha y hora, y un croquis
   pequeño de la ubicación (no llevan nombre de quien registra).
@@ -44,7 +44,7 @@ Pestañas: **Site y rack**, Voz y datos, Access Point, CCTV, Control de acceso, 
   - sensores, estaciones manuales y estrobos: **Subir evidencia del equipo**;
   - cable: **Nuevo tendido desde el SITE** → elige cuántos **hilos en paralelo** → toca cada
     sensor en el orden del recorrido → **Terminar recorrido** → tipo y metros de cada hilo
-    (lazo SLC, NAC, 24 V) → 2 fotos → Guardar.
+    (lazo SLC, NAC, 24 V) → 1 foto → Guardar.
 
 Colores del punto: amarillo pendiente · naranja en proceso · verde completo.
 
